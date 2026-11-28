@@ -14,7 +14,7 @@ STATIC = os.path.join(HERE, "fixtures", "static")
 
 # PROJECT_ANSWER=llm keeps the writer-path tests (they ask about a project) on the model path; the council-17
 # code-built project answer (production default) is tested with PROJECT_ANSWER=code explicitly.
-os.environ.update({"PROJECT_ANSWER": "llm", "LLM_MODE": "mock", "EMBEDDINGS": "off", "FX_FETCH": "off", "DATA_PATH": FIXTURE, "STATIC_DIR": STATIC,
+os.environ.update({"PROJECT_ANSWER": "llm", "LLM_MODE": "mock", "EMBEDDINGS": "off", "FX_FETCH": "off", "RAG_LOG_FILE": "", "RAG_LOG_CONSOLE": "off", "DATA_PATH": FIXTURE, "STATIC_DIR": STATIC,
                    "INDEX_DIR": os.path.join(HERE, "fixtures", "no-index")})
 for k in ("OPENROUTER_API_KEY", "MAINTENANCE_MODE", "MOCK_LLM_FAIL", "CANDIDATE_NAME", "CANDIDATE_GITHUB",
           "CANDIDATE_LINKEDIN", "CANDIDATE_EMAIL"):

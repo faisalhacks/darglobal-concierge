@@ -7,6 +7,7 @@ import pytest
 
 from backend.app import rag_logger
 from backend.app.retrieval import Hit
+from conftest import parse_sse  # at import time: re-importing conftest mid-test would reset the env
 
 
 @pytest.fixture
@@ -109,3 +110,33 @@ def test_off_switch_writes_nothing_and_no_trace_outside_requests(logfile, monkey
     t = rag_logger.start()
     t.finish("q", "a", intent="search")
     assert not os.path.exists(logfile) or lines(logfile) == []
+
+
+# ---------------------------------------------------------------- wired into the real app (mock LLM, BM25 only)
+def _chat(client, message):
+    r = client.post("/api/chat/stream", json={"session_id": "t", "message": message, "history": []})
+    assert r.status_code == 200
+    return parse_sse(r.text)
+
+
+def test_app_request_logs_same_request_id_as_the_sse_meta(logfile, make_client):
+    evs = _chat(make_client(), "Tell me about Fixture Marina Tower")
+    rid = next(d for e, d in evs if e == "meta")["request_id"]
+    ev = [e for e in lines(logfile) if e["request_id"] == rid]
+    names = [e["event"] for e in ev]
+    assert names[0] == "request_start" and names[-1] == "answer"
+    assert "retrieval" in names and all(h["chunk_id"] for e in ev if e["event"] == "retrieval" for h in e["hits"])
+    a = ev[-1]
+    assert a["query"] == "Tell me about Fixture Marina Tower" and a["answer"] and a["intent"]
+    if "llm" in names:  # the writer ran: its timing is part of the summary
+        assert "llm" in a["stage_ms"]
+
+
+def test_app_logs_redacted_query_and_never_a_crisis_message(logfile, make_client):
+    c = make_client()
+    _chat(c, "my number is +966 55 123 4567, villas in Riyadh?")
+    assert "123 4567" not in logfile.read_text(encoding="utf-8")
+    _chat(c, "I want to kill myself")
+    a = lines(logfile)[-1]
+    assert a["intent"] == "safety" and a["query"] is None and a["answer"] is None
+    assert "kill myself" not in logfile.read_text(encoding="utf-8")

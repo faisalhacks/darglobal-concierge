@@ -20,7 +20,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from typing import AsyncIterator
 
-from . import calculator, templates
+from . import calculator, rag_logger, templates
 from . import playbook as playbook_mod
 from . import understanding
 from .conversation import (CONV_INTENTS, CONVERSATIONAL, STATUS_AR, ar_count, first_sentence, holdings,
@@ -342,7 +342,7 @@ class Engine:
     # ---------------------------------------------------------------- public
     async def run(self, req: ChatRequest) -> AsyncIterator[tuple[str, dict]]:
         t0 = time.monotonic()
-        request_id = uuid.uuid4().hex[:16]
+        request_id = rag_logger.current_request_id() or uuid.uuid4().hex[:16]  # same id as the JSON log
         screened = screen_input(req.message)
         if screened.reason in ("empty", "too_long"):
             msg = "Message is empty." if screened.reason == "empty" else "Message is longer than 1000 characters."
@@ -3190,7 +3190,9 @@ class Engine:
         for attempt in range(2):
             buf, acc = "", ""
             try:
-                async for piece in self.llm.stream(attempt_msgs, rec, allow_retry=allow_retry and attempt == 0):
+                async for piece in rag_logger.traced_stream(
+                        self.llm.stream(attempt_msgs, rec, allow_retry=allow_retry and attempt == 0),
+                        attempt_msgs, rec, attempt):
                     buf += piece
                     acc += piece
                     if leaks_system_prompt(acc):

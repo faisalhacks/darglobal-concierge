@@ -8,11 +8,13 @@ import json
 import logging
 import os
 import re
+import time
 from dataclasses import dataclass
 
 import numpy as np
 from rank_bm25 import BM25Okapi
 
+from . import rag_logger
 from .arabic import normalize_text, tokenize
 from .config import EMBED_MODEL
 from .store import Store
@@ -234,6 +236,7 @@ class Retriever:
                filter_fn=None, demote_index: bool = False) -> list[Hit]:
         if not self.chunks:
             return []
+        t0 = time.perf_counter()
         qtok = expand_query(tokenize(query))
         n = len(self.chunks)
         bm = np.array(self.bm25.get_scores(qtok), dtype=np.float32) if qtok else np.zeros(n, dtype=np.float32)
@@ -264,8 +267,10 @@ class Retriever:
         if demote_index:  # explanation wanted: content pages before sitemaps / result lists
             fused[self._demote] *= DEMOTE_FACTOR
         cand = [i for i in np.argsort(-fused) if fused[i] > 0][:top_k]
-        return [Hit(self.chunks[i], float(fused[i]), float(bm[i]), float(cos[i]) if cos is not None else None)
+        hits = [Hit(self.chunks[i], float(fused[i]), float(bm[i]), float(cos[i]) if cos is not None else None)
                 for i in cand]
+        rag_logger.log_retrieval(query, hits, (time.perf_counter() - t0) * 1000, self.mode)
+        return hits
 
     def is_editorial(self, chunk: dict) -> bool:
         """A blog post, guide, terms or legal page (by page type, or by its URL when the type is missing)."""

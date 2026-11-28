@@ -178,8 +178,9 @@ def log_retrieval(query: str, hits: list, ms: float, mode: str) -> None:
     t = _current.get()
     if t is None:
         return
+    from .guardrails import redact_pii  # local import: keeps this module free of app imports at load time
     t.add_ms("retrieval", ms)
-    t.event("retrieval", query=clip(query), mode=mode, ms=round(ms, 1), n_hits=len(hits),
+    t.event("retrieval", query=clip(redact_pii(query)), mode=mode, ms=round(ms, 1), n_hits=len(hits),
             hits=[{"chunk_id": h.chunk.get("id"), "score": round(h.score, 4), "bm25": round(h.bm25, 3),
                    "cosine": None if h.cosine is None else round(h.cosine, 4)} for h in hits],
             rerank=None)  # no reranker in this pipeline yet; the field is kept so the schema does not change

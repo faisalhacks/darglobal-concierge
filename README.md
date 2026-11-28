@@ -19,6 +19,19 @@ Dataset `20261119-eb33f465`: 42 DarGlobal projects (12 with a full project page)
 
 **Read this first:** the free model tier allows 50 requests a day in total. These questions are served from prepared answers. If you see "answered from the dataset", the daily quota is spent; cards, sources and calculations still work. DarGlobal blocks automated clients and I did not bypass it; see [Known limitations & how I handled them](#known-limitations--how-i-handled-them). Hosted on a Railway trial (30 days from 19 Nov 2026).
 
+## Branch `feature/rag-deep-dive` (28 Nov 2026)
+- **Structured RAG logs** (`backend/app/rag_logger.py`): JSON lines through Python's `logging` module, written to the console and to `logs/rag.jsonl` (rotating). Each chat request gets one `request_id`, the same one as the SSE `meta` event.
+  - Events: `request_start`, then `retrieval` (chunk ids with fused/BM25/cosine scores and ms), then `llm` (model, latency, first-token ms, estimated prompt tokens, finish reason, error), then `answer` (redacted query, final answer, total and per-stage ms), plus `error`.
+  - Crisis messages are never logged.
+  - `RAG_LOG`, `RAG_LOG_FILE`, `RAG_LOG_CONSOLE` and `RAG_LOG_TEXT` switch it without code edits.
+  - `add_sink()` is the hook for Langfuse or Phoenix.
+- **Vector store** (`backend/app/vector_store.py`): exact NumPy cosine search, with no vector database, chosen on measurements. On the real 2,671 × 384 index with 116 eval questions:
+  - NumPy p50 is 0.124 ms and exact;
+  - FAISS HNSW is 0.057 ms but recall@10 is 0.913;
+  - Chroma is 1.741 ms with recall@10 of 0.960;
+  - embedding the query takes 56.5 ms.
+  - Details and when to switch: [docs/VECTOR_STORE.md](docs/VECTOR_STORE.md).
+
 ## Architecture
 
 ```

@@ -33,3 +33,6 @@ data/index/
 **/playwright-report/
 .playwright-mcp/
 loadtest/results/*.json
+
+# Structured RAG logs (backend/app/rag_logger.py)
+logs/

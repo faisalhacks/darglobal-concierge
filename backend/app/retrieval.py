@@ -18,6 +18,7 @@ from . import rag_logger
 from .arabic import normalize_text, tokenize
 from .config import EMBED_MODEL
 from .store import Store
+from .vector_store import NumpyVectorStore
 
 log = logging.getLogger("concierge.retrieval")
 
@@ -218,7 +219,8 @@ class Retriever:
             order = [pos[c["id"]] for c in self.chunks]
             vecs = vecs_all if order == list(range(len(order))) and vecs_all.shape[0] == len(order) \
                 else np.ascontiguousarray(vecs_all[order])
-        self.vecs = vecs if vecs.dtype == np.float32 else vecs.astype(np.float32)
+        self.vstore = NumpyVectorStore(vecs)  # exact cosine search; why no vector DB: see vector_store.py
+        self.vecs = self.vstore.vecs
         self.embedder = emb
         self.mode = "hybrid"
         self.index_state = "ok"
@@ -244,7 +246,7 @@ class Retriever:
         if self.vecs is not None:
             try:
                 qv = self.embedder.embed([query])[0]
-                cos = self.vecs @ qv
+                cos = self.vstore.scores(qv)  # cosine of the query with every chunk
             except Exception as e:  # pragma: no cover
                 log.warning("query embedding failed: %s", type(e).__name__)
         allowed = np.ones(n, dtype=bool)

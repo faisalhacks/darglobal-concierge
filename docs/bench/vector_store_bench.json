@@ -1,0 +1,44 @@
+{
+  "n_vectors": 2671,
+  "dim": 384,
+  "n_queries": 116,
+  "repeats": 5,
+  "k": 10,
+  "machine": "Windows 11, Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "python": "3.12.4",
+  "numpy": "2.2.6",
+  "results": [
+    {
+      "backend": "numpy brute force (current)",
+      "exact": true,
+      "build_ms": 0.0,
+      "p50_ms": 0.124,
+      "p95_ms": 0.18,
+      "recall@10": 1.0
+    },
+    {
+      "backend": "FAISS IndexFlatIP 1.16.0",
+      "exact": true,
+      "build_ms": 1.448,
+      "p50_ms": 0.123,
+      "p95_ms": 0.138,
+      "recall@10": 1.0
+    },
+    {
+      "backend": "FAISS IndexHNSWFlat (M=32, efSearch=64)",
+      "exact": false,
+      "build_ms": 261.89,
+      "p50_ms": 0.057,
+      "p95_ms": 0.084,
+      "recall@10": 0.9129
+    },
+    {
+      "backend": "Chroma 1.5.9 (HNSW, cosine, in-memory)",
+      "exact": false,
+      "build_ms": 679.111,
+      "p50_ms": 1.741,
+      "p95_ms": 2.121,
+      "recall@10": 0.9603
+    }
+  ]
+}

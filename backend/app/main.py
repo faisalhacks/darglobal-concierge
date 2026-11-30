@@ -22,7 +22,8 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, StreamingResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from . import calculator, templates
+from . import calculator, rag_logger, templates
+from .guardrails import redact_pii
 from .arabic import detect_lang
 from .planner import place_display
 from .chat import ChatRequest, Engine
@@ -357,12 +358,29 @@ def create_app(settings: Settings | None = None, llm=None, embedder=None) -> Fas
                           last_entities=le[:12])
 
         async def gen():
+            # STRUCTURED LOG (rag_logger): one trace per request; retrieval and llm events are added from deep in
+            # the pipeline through a ContextVar, and the summary line is written in `finally` on every path.
+            trace = rag_logger.start()
+            answer: list[str] = []
+            info: dict = {}
             try:
                 async for ev, data in engine.run(req):
+                    if ev == "token":
+                        answer.append(data.get("t") or "")
+                    elif ev == "trace":
+                        info = data
+                    elif ev == "error":
+                        info = {"error_code": data.get("code")}
                     yield sse(ev, data)
             except Exception as e:  # noqa: BLE001
+                trace.error(e, stage="chat")
                 log.exception("chat failed: %s", type(e).__name__)
                 yield sse("error", {"code": "INTERNAL", "message": "Something went wrong. Please try again."})
+            finally:
+                trace.finish(redact_pii(msg), "".join(answer), intent=info.get("intent"), path=info.get("path"),
+                             model=info.get("model"), provider=info.get("provider"),
+                             llm_calls=info.get("llm_calls"), cache_hit=info.get("cache_hit"),
+                             degraded=info.get("degraded"), error_code=info.get("error_code"))
 
         return StreamingResponse(gen(), media_type="text/event-stream", headers=headers)
 
